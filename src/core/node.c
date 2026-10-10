@@ -2524,8 +2524,19 @@ dom_exception _dom_node_dispatch_event(dom_event_target *et,
 	ntargets_allocated = 0;
 	ntargets = 0;
 
-	/* Add interested event listeners to array */
-	for (; target != NULL; target = target->parent) {
+	/* Add interested event listeners to array.
+	 *
+	 * The array is the event path *above* the target: the capture
+	 * phase walks it outermost-first and the bubbling phase walks it
+	 * innermost-first, while the target itself is dispatched once, in
+	 * between, with DOM_AT_TARGET.  Starting it at the target instead
+	 * would put the target on the path a second time, and
+	 * _dom_event_target_dispatch()'s DOM_AT_TARGET clause is not
+	 * exclusive with its capturing and bubbling ones, so every
+	 * listener registered on the target -- capturing or not -- would
+	 * run twice.  DOM-Level-3-Events says the event path contains
+	 * each object once. */
+	for (target = target->parent; target != NULL; target = target->parent) {
 		struct listener_entry *le = target->eti.listeners;
 		bool target_has_listener = false;
 
