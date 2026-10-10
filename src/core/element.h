@@ -108,6 +108,19 @@ dom_exception _dom_element_get_classes(struct dom_element *element,
 dom_exception _dom_element_has_class(struct dom_element *element,
 		lwc_string *name, bool *match);
 
+/* Notify an element that one of its attribute nodes has had its value
+ * replaced in place; see the definition in element.c.  Not part of the
+ * public API: src/core/element.h is not installed. */
+dom_exception _dom_element_attr_value_changed(struct dom_element *element,
+		struct dom_attr *attr);
+
+/* Notify an element that a text node inside one of its attribute nodes has
+ * been mutated; see the definition in element.c.  Takes the text node, not
+ * the element, because that is what its callers hold.  Not part of the
+ * public API: src/core/element.h is not installed. */
+dom_exception _dom_element_attr_child_text_changed(
+		struct dom_node_internal *text);
+
 #define DOM_ELEMENT_VTABLE \
 	_dom_element_get_tag_name, \
 	_dom_element_get_attribute, \

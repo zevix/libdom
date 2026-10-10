@@ -607,6 +607,18 @@ dom_exception _dom_attr_set_value(struct dom_attr *attr,
 	/* Now the attribute node is specified */
 	attr->specified = true;
 
+	/* The owning element may cache something derived from this value --
+	 * its class list does -- and this is the one place every in-place
+	 * value replacement passes through: _dom_element_set_attr's "found an
+	 * existing attribute" branch, Attr.value and, via
+	 * _dom_node_set_node_value, Attr.nodeValue. */
+	if (a->parent != NULL && a->parent->type == DOM_ELEMENT_NODE) {
+		err = _dom_element_attr_value_changed(
+				(struct dom_element *) a->parent, attr);
+		if (err != DOM_NO_ERR)
+			return err;
+	}
+
 	return DOM_NO_ERR;
 }
 

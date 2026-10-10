@@ -15,6 +15,7 @@
 
 #include "core/characterdata.h"
 #include "core/document.h"
+#include "core/element.h"
 #include "core/node.h"
 #include "utils/utils.h"
 #include "events/mutation_event.h"
@@ -147,6 +148,13 @@ dom_exception _dom_characterdata_set_data(struct dom_characterdata *cdata,
 	dom_string_ref(data);
 	c->value = data;
 
+	/* The value of a text node inside an attribute node is part of that
+	 * attribute's value, and the owning element may cache something
+	 * derived from it -- its class list does.  (netsurf_upy) */
+	err = _dom_element_attr_child_text_changed(c);
+	if (err != DOM_NO_ERR)
+		return err;
+
 	success = true;
 	return _dom_dispatch_subtree_modified_event(doc, c->parent, &success);
 }
@@ -258,6 +266,13 @@ dom_exception _dom_characterdata_append_data(struct dom_characterdata *cdata,
 
 	c->value = temp;
 
+	/* The value of a text node inside an attribute node is part of that
+	 * attribute's value, and the owning element may cache something
+	 * derived from it -- its class list does.  (netsurf_upy) */
+	err = _dom_element_attr_child_text_changed(c);
+	if (err != DOM_NO_ERR)
+		return err;
+
 	success = true;
 	return _dom_dispatch_subtree_modified_event(doc, c->parent, &success);
 }
@@ -319,6 +334,13 @@ dom_exception _dom_characterdata_insert_data(struct dom_characterdata *cdata,
 	}
 
 	c->value = temp;
+
+	/* The value of a text node inside an attribute node is part of that
+	 * attribute's value, and the owning element may cache something
+	 * derived from it -- its class list does.  (netsurf_upy) */
+	err = _dom_element_attr_child_text_changed(c);
+	if (err != DOM_NO_ERR)
+		return err;
 
 	success = true;
 	return _dom_dispatch_subtree_modified_event(doc, c->parent, &success);
@@ -388,6 +410,13 @@ dom_exception _dom_characterdata_delete_data(struct dom_characterdata *cdata,
 
 	c->value = temp;
 
+	/* The value of a text node inside an attribute node is part of that
+	 * attribute's value, and the owning element may cache something
+	 * derived from it -- its class list does.  (netsurf_upy) */
+	err = _dom_element_attr_child_text_changed(c);
+	if (err != DOM_NO_ERR)
+		return err;
+
 	success = true;
 	return _dom_dispatch_subtree_modified_event(doc, c->parent, &success);
 }
@@ -453,6 +482,13 @@ dom_exception _dom_characterdata_replace_data(struct dom_characterdata *cdata,
 	}
 
 	c->value = temp;
+
+	/* The value of a text node inside an attribute node is part of that
+	 * attribute's value, and the owning element may cache something
+	 * derived from it -- its class list does.  (netsurf_upy) */
+	err = _dom_element_attr_child_text_changed(c);
+	if (err != DOM_NO_ERR)
+		return err;
 
 	success = true;
 	return _dom_dispatch_subtree_modified_event(doc, c->parent, &success);

@@ -464,7 +464,10 @@ dom_exception _dom_node_set_node_value(dom_node_internal *node,
 
 	node->value = value;
 
-	return DOM_NO_ERR;
+	/* A text node inside an attribute node reaches here rather than
+	 * _dom_characterdata_set_data, and its value is part of that
+	 * attribute's value.  (netsurf_upy) */
+	return _dom_element_attr_child_text_changed(node);
 }
 
 /**

@@ -222,6 +222,106 @@ static dom_attr_list * _dom_element_attr_list_find_by_name(
 }
 
 /**
+ * Note that an attribute node's value has been replaced in place
+ *
+ * \param ele   The element owning the attribute
+ * \param attr  The attribute whose value has just changed
+ * \return DOM_NO_ERR on success, appropriate dom_exception on failure.
+ *
+ * An element's class cache is built when its class attribute node is
+ * created (_dom_element_attr_list_node_create) and destroyed when that node
+ * is removed (_dom_element_attr_list_node_destroy).  Neither fires when an
+ * attribute node that is already in the list simply has its value replaced,
+ * which is what setAttribute()/setAttributeNS() on an existing attribute
+ * does, and what setting Attr.value or Attr.nodeValue does; all three reach
+ * _dom_attr_set_value, which knows nothing about the cache.  Selection by
+ * class reads the cache and nothing else (dom_element_has_class), so a
+ * replaced value has to be followed there too.
+ *
+ * Keyed exactly as the create and destroy paths key it -- off the attribute
+ * list node's own name and namespace -- so the three cannot drift apart.  A
+ * no-op for any other attribute, and for an attribute node that is not (yet)
+ * linked into the element's list, which is what lets the create path build
+ * the cache once rather than twice.
+ */
+dom_exception _dom_element_attr_value_changed(struct dom_element *ele,
+		struct dom_attr *attr)
+{
+	dom_attr_list *match = ele->attributes;
+	dom_document *doc;
+	dom_string *value;
+	dom_exception err;
+
+	if (match == NULL)
+		return DOM_NO_ERR;
+
+	do {
+		if (match->attr == attr)
+			break;
+
+		match = _dom_element_attr_list_next(match);
+	} while (match != ele->attributes);
+
+	if (match->attr != attr)
+		return DOM_NO_ERR;
+
+	doc = ((dom_node_internal *) attr)->owner;
+
+	if (doc == NULL || match->namespace != NULL || match->name == NULL ||
+			dom_string_isequal(match->name,
+					doc->class_string) == false)
+		return DOM_NO_ERR;
+
+	err = _dom_attr_get_value(attr, &value);
+	if (err != DOM_NO_ERR)
+		return err;
+
+	err = _dom_element_create_classes(ele, dom_string_data(value));
+
+	dom_string_unref(value);
+
+	return err;
+}
+
+/**
+ * Note that a text node inside an attribute node has been mutated
+ *
+ * \param text  The character data node whose value has just changed
+ * \return DOM_NO_ERR on success, appropriate dom_exception on failure.
+ *
+ * An attribute's value is the concatenation of its child text nodes
+ * (_dom_attr_get_value), so mutating one of those children changes the
+ * attribute's value without going anywhere near _dom_attr_set_value and
+ * therefore without refreshing anything the owning element caches from it.
+ * Every route that does this -- dom_characterdata_set_data() and its four
+ * siblings, and dom_node_set_node_value() on a text node -- already holds
+ * the node, and the attribute is its parent and the element the parent's,
+ * so this is two pointer compares and not a walk.
+ *
+ * A no-op for the overwhelmingly common case of a text node whose parent
+ * is an element rather than an attribute.
+ */
+dom_exception _dom_element_attr_child_text_changed(
+		struct dom_node_internal *text)
+{
+	struct dom_node_internal *attr;
+
+	if (text == NULL)
+		return DOM_NO_ERR;
+
+	attr = text->parent;
+
+	if (attr == NULL || attr->type != DOM_ATTRIBUTE_NODE ||
+			attr->parent == NULL ||
+			attr->parent->type != DOM_ELEMENT_NODE)
+		return DOM_NO_ERR;
+
+	return _dom_element_attr_value_changed(
+			(struct dom_element *) attr->parent,
+			(struct dom_attr *) attr);
+}
+
+/**
  * Get the number of elements in this attribute list
  *
  * \param list  The attribute list
